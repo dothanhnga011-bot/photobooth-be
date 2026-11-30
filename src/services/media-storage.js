@@ -132,6 +132,32 @@ export function storageQuota(limitMB, usedBytes) {
   };
 }
 
+function r2InventoryError(error) {
+  const status = error?.$metadata?.httpStatusCode;
+  const name = error?.name;
+  let reason = "inventory";
+  let message = "Chưa lấy được danh sách tệp R2. Hệ thống sẽ tự thử lại.";
+  if (["AbortError", "TimeoutError"].includes(name) || status === 504) {
+    reason = "timeout";
+    message = "R2 chưa trả đủ danh sách tệp trong thời gian chờ. Hệ thống sẽ tự thử lại.";
+  } else if (status === 401 || status === 403) {
+    reason = "access";
+    message = "R2 từ chối quyền liệt kê tệp. Kiểm tra khóa và quyền truy cập bucket trên Render.";
+  } else if (status === 404 || name === "NoSuchBucket") {
+    reason = "bucket";
+    message = "R2 không tìm thấy bucket. Kiểm tra R2_ACCOUNT_ID và R2_BUCKET trên Render.";
+  } else if (status === 429 || status >= 500 || name === "SlowDown") {
+    reason = "upstream";
+    message = "R2 tạm thời không trả được danh sách tệp. Hệ thống sẽ tự thử lại.";
+  }
+  // The raw SDK error can contain request details. Log only a fixed reason and HTTP status.
+  console.warn("[storage] R2 inventory failed", {
+    reason,
+    ...(Number.isInteger(status) && { status }),
+  });
+  return message;
+}
+
 // Only file metadata is counted; media.chunks and image payloads are never read.
 // Every GridFS version counts, even if several versions have the same filename.
 export async function getStorageSummary({
@@ -280,9 +306,8 @@ export async function getStorageSummary({
   if (configured) {
     try {
       r2Files = await readR2Inventory({ fresh: freshR2 });
-    } catch {
-      r2Error =
-        "Không đọc được kho ảnh R2. Kiểm tra bucket và khóa truy cập trên backend.";
+    } catch (error) {
+      r2Error = r2InventoryError(error);
     }
   } else if (active || hasR2References) {
     r2Error = "Kho ảnh R2 chưa được cấu hình đầy đủ trên backend.";

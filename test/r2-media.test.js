@@ -66,8 +66,7 @@ const transport = {
       return {};
     }
     if (type === "ListObjectsV2Command") {
-      if (failList)
-        throw new Error("list unavailable with sensitive upstream detail");
+      if (failList) throw failList;
       const entries = [...objects].filter(([key]) =>
         key.startsWith(input.Prefix),
       );
@@ -736,7 +735,7 @@ test("R2 metadata caching shares reads and invalidates after save/delete", async
 test("unavailable R2 statistics stay unknown, preserve legacy totals and hide sensitive upstream errors", async () => {
   await saveMedia("legacy.jpg", Buffer.alloc(12), "image/jpeg");
   enableR2();
-  failList = true;
+  failList = new Error("list unavailable with sensitive upstream detail");
   const summary = await getStorageSummary();
   assert.equal(summary.media.available, false);
   assert.equal(summary.media.stores.gridfs.bytes, 12);
@@ -749,6 +748,31 @@ test("unavailable R2 statistics stay unknown, preserve legacy totals and hide se
     JSON.stringify(summary),
     /sensitive upstream|test-only|secretAccessKey/,
   );
+});
+
+test("R2 timeout and permission failures report different causes without exposing upstream details", async () => {
+  enableR2();
+  const logger = mock.method(console, "warn", () => {});
+  try {
+    const cases = [
+      [{ name: "AbortError" }, /thời gian chờ/, { reason: "timeout" }],
+      [{ $metadata: { httpStatusCode: 403 } }, /từ chối quyền/, { reason: "access", status: 403 }],
+      [{ $metadata: { httpStatusCode: 404 } }, /không tìm thấy bucket/, { reason: "bucket", status: 404 }],
+      [{ $metadata: { httpStatusCode: 503 } }, /tạm thời/, { reason: "upstream", status: 503 }],
+    ];
+    for (const [details, message, log] of cases) {
+      failList = Object.assign(new Error("sensitive upstream detail"), details);
+      const { r2 } = await getStorageSummary({ freshR2: true });
+      assert.equal(r2.available, false);
+      assert.match(r2.error, message);
+      assert.doesNotMatch(r2.error, /sensitive upstream/);
+      assert.deepEqual(logger.mock.calls.at(-1).arguments, ["[storage] R2 inventory failed", log]);
+    }
+    failList = false;
+    assert.equal((await getStorageSummary()).r2.available, true);
+  } finally {
+    logger.mock.restore();
+  }
 });
 
 test("R2 quota edits are admin-only and independent from MongoDB quota, with explicit removal", async () => {
