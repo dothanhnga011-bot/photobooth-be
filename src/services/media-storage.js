@@ -13,7 +13,7 @@ export const isStaleOrphan = (file, referenced, now = Date.now()) =>
   Number.isFinite(file.modified) &&
   file.modified <= now - MEDIA_TTL_MS - ORPHAN_GRACE_MS;
 import { BYTES_PER_GB, isR2File, r2Configured, readR2Inventory } from "./r2.js";
-import { readR2Billing, recordR2Peak } from "./r2-billing.js";
+import { readCloudflarePeaks, readR2Billing, recordR2Peak } from "./r2-billing.js";
 
 export const BYTES_PER_MB = 1024 * 1024;
 export const STORAGE_SETTING_KEY = "media-storage";
@@ -166,6 +166,16 @@ export async function getStorageSummary({
   freshR2 = false,
 } = {}) {
   const cutoff = now.getTime() - MEDIA_TTL_MS;
+  const configured = r2Configured();
+  const cloudflarePeaks = configured ? readCloudflarePeaks(now) : null;
+  // Listing R2 does not need the MongoDB references. Join both results before
+  // classifying files or reporting available cleanup space.
+  const inventory = configured
+    ? readR2Inventory({ fresh: freshR2 }).then(
+      (files) => ({ files, error: null }),
+      (error) => ({ files: [], error: r2InventoryError(error) }),
+    )
+    : { files: [], error: null };
   const [bookings, jobs, setting, r2Setting, database, cluster] =
     await Promise.all([
       // Admin mở trang là đo 30 giây/lần: chỉ lấy vé còn ảnh / video và đúng các trường cần đo
@@ -294,24 +304,14 @@ export async function getStorageSummary({
       Object.entries(names).map(([key, group]) => [key, matchingTotals(group)]),
     ),
   };
-  const [sizes] = await db
-    .collection("media.files")
-    .aggregate([{ $facet: facets }])
-    .toArray();
-  const configured = r2Configured();
+  const [[sizes], { files: r2Files, error: inventoryError }] = await Promise.all([
+    db.collection("media.files").aggregate([{ $facet: facets }]).toArray(),
+    inventory,
+  ]);
   const active = config.mediaStorageProvider === "r2";
-  const hasR2References = [...referencedNames].some(isR2File);
-  let r2Files = [];
-  let r2Error = null;
-  if (configured) {
-    try {
-      r2Files = await readR2Inventory({ fresh: freshR2 });
-    } catch (error) {
-      r2Error = r2InventoryError(error);
-    }
-  } else if (active || hasR2References) {
-    r2Error = "Kho ảnh R2 chưa được cấu hình đầy đủ trên backend.";
-  }
+  const r2Error = !configured && (active || [...referencedNames].some(isR2File))
+    ? "Kho ảnh R2 chưa được cấu hình đầy đủ trên backend."
+    : inventoryError;
   const r2Available = configured && !r2Error;
   const r2Sizes = {
     total: emptySize(),
@@ -363,7 +363,7 @@ export async function getStorageSummary({
   let r2Billing = null;
   if (r2Available) {
     await recordR2Peak(r2Sizes.total.bytes, now).catch(() => {});
-    r2Billing = await readR2Billing({ now, currentBytes: r2Sizes.total.bytes, limitGBMonths: r2LimitGB ?? undefined })
+    r2Billing = await readR2Billing({ now, currentBytes: r2Sizes.total.bytes, limitGBMonths: r2LimitGB ?? undefined, cloudflarePeaks })
       .catch(() => null);
   }
   return {

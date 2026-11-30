@@ -109,3 +109,24 @@ test("a Cloudflare error is reported and the server's own daily peaks are used",
   assert.deepEqual(billing.daily.map((d) => [d.date, d.bytes / GB, d.source]), [["2026-11-01", 4, "recorded"], ["2026-11-02", 5, "recorded"]]);
   assert.equal(billing.monthToDate, 0.3);
 });
+
+test("concurrent storage billing readers share one Cloudflare request and keep their own measured bytes", async () => {
+  config.cloudflare = { apiToken: "test-token", accountId: "acc-1" };
+  const now = new Date("2026-11-02T09:00:00Z");
+  const pending = Promise.withResolvers();
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls++;
+    await pending.promise;
+    return Response.json({ data: { viewer: { accounts: [{ r2StorageAdaptiveGroups: [] }] } } });
+  };
+  const results = [4 * GB, 5 * GB].map((currentBytes) => readR2Billing({ now, currentBytes, fetchImpl }));
+  await new Promise((resolve) => setImmediate(resolve));
+  pending.resolve();
+  const [first, second] = await Promise.all(results);
+  assert.equal(calls, 1);
+  assert.equal(first.daily.at(-1).bytes, 4 * GB);
+  assert.equal(second.daily.at(-1).bytes, 5 * GB);
+  await readR2Billing({ now, currentBytes: GB, fetchImpl });
+  assert.equal(calls, 1, "a later monitor poll uses the cached Cloudflare result");
+});

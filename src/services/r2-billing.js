@@ -10,6 +10,7 @@
 import { config } from "../config.js";
 import { Setting } from "../models/index.js";
 import { r2Configured, readR2Inventory } from "./r2.js";
+import { createReadCache } from "./read-cache.js";
 
 export const R2_FREE_GB_MONTHS = 10;
 export const R2_PRICE_PER_GB_MONTH = 0.015;
@@ -20,12 +21,13 @@ const KEEP_DAYS = 70;
 const DAY_MS = 86_400_000;
 
 export const dayKey = (time) => new Date(time).toISOString().slice(0, 10);
+const monthStart = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
 // Đỉnh hôm nay đã ghi (trong bộ nhớ): đo lại thấp hơn thì khỏi ghi DB.
 let written = { day: "", bytes: -1 };
 export function resetR2PeakMemory() {
   written = { day: "", bytes: -1 };
-  cloudflareCache = null;
+  cloudflareCache.clear();
 }
 
 export async function recordR2Peak(bytes, now = new Date()) {
@@ -59,17 +61,20 @@ const QUERY = `query R2Storage($accountTag: string!, $start: Time, $end: Time) {
     }
   } }
 }`;
-let cloudflareCache = null;
+const cloudflareCache = createReadCache({ ttl: 15 * 60_000, max: 4 });
 
 // Đỉnh từng ngày của cả tài khoản (Cloudflare tính tiền theo tài khoản): đỉnh trong ngày của từng bucket, cộng
 // các bucket. Trả { days: { "YYYY-MM-DD": bytes } } hoặc { error }.
-export async function readCloudflarePeaks(start, now, { fetchImpl = globalThis.fetch } = {}) {
+export async function readCloudflarePeaks(now, { fetchImpl = globalThis.fetch } = {}) {
   const token = config.cloudflare?.apiToken;
   const accountTag = config.cloudflare?.accountId || config.r2.accountId;
   if (!token || !accountTag) return null;
-  const cacheKey = `${dayKey(start)}:${accountTag}`;
-  if (cloudflareCache?.key === cacheKey && Date.now() - cloudflareCache.at < 15 * 60 * 1000) return cloudflareCache.value;
-  let value;
+  const start = monthStart(now);
+  const cacheKey = JSON.stringify([dayKey(start), accountTag, token]);
+  return cloudflareCache.get(cacheKey, () => fetchCloudflarePeaks({ start, now, token, accountTag, fetchImpl }));
+}
+
+async function fetchCloudflarePeaks({ start, now, token, accountTag, fetchImpl }) {
   try {
     const res = await fetchImpl(GRAPHQL, {
       method: "POST",
@@ -95,23 +100,23 @@ export async function readCloudflarePeaks(start, now, { fetchImpl = globalThis.f
       const day = key.split("|")[0];
       days[day] = (days[day] || 0) + bytes;
     }
-    value = { days, truncated: rows.length >= 10000 };
+    return { days, truncated: rows.length >= 10000 };
   } catch (error) {
-    value = { error: `Chưa đọc được số đo từ Cloudflare: ${error.message}` };
+    return { error: `Chưa đọc được số đo từ Cloudflare: ${error.message}` };
   }
-  cloudflareCache = { key: cacheKey, at: Date.now(), value };
-  return value;
 }
 
 // ─── Tháng này: GB-tháng đã tính, dự kiến cuối tháng, phí ───────────────────────────────────────────────────
 // currentBytes: dung lượng đang lưu (vừa đo). limitGBMonths: mức theo dõi của tiệm (mặc định 10 = miễn phí).
-export async function readR2Billing({ now = new Date(), currentBytes = null, limitGBMonths = R2_FREE_GB_MONTHS, fetchImpl } = {}) {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+export async function readR2Billing({
+  now = new Date(), currentBytes = null, limitGBMonths = R2_FREE_GB_MONTHS, fetchImpl, cloudflarePeaks,
+} = {}) {
+  const start = monthStart(now);
   const daysInMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
   const today = now.getUTCDate();
   const [stored, cloudflare] = await Promise.all([
     Setting.collection.findOne({ key: KEY }, { projection: { "value.days": 1 } }),
-    readCloudflarePeaks(start, now, { fetchImpl }),
+    cloudflarePeaks ?? readCloudflarePeaks(now, { fetchImpl }),
   ]);
   const recorded = stored?.value?.days || {};
   const fromCloudflare = cloudflare?.days || {};

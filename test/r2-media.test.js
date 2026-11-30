@@ -732,6 +732,50 @@ test("R2 metadata caching shares reads and invalidates after save/delete", async
   assert.equal((await getStorageSummary()).r2.usedBytes, 12);
 });
 
+test("storage starts R2 listing and Cloudflare billing while it reads MongoDB", async () => {
+  enableR2();
+  await saveMedia("parallel.jpg", Buffer.alloc(12), "image/jpeg");
+  const mongo = mongoose.connection.db;
+  const listing = Promise.withResolvers();
+  const send = transport.send;
+  let started = false;
+  const oldCloudflare = config.cloudflare;
+  config.cloudflare = { accountId: "test-cloudflare-account", apiToken: "test-token" };
+  const fetchMock = mock.method(globalThis, "fetch", async () => {
+    await listing.promise;
+    return Response.json({ data: { viewer: { accounts: [{ r2StorageAdaptiveGroups: [] }] } } });
+  });
+  const wrapper = mock.method(transport, "send", async function (command) {
+    if (command.constructor.name === "ListObjectsV2Command") {
+      started = true;
+      await listing.promise;
+    }
+    return send.call(this, command);
+  });
+  const db = {
+    databaseName: mongo.databaseName,
+    command: (command) => mongo.command(command),
+    collection(name) {
+      assert.equal(started, true, "the R2 request is already in flight");
+      assert.equal(fetchMock.mock.callCount(), 1, "the Cloudflare request is already in flight");
+      listing.resolve();
+      return mongo.collection(name);
+    },
+  };
+  try {
+    const summary = await getStorageSummary({ db, freshR2: true });
+    assert.equal(summary.media.available, true);
+    assert.equal(summary.media.bytes, 12);
+    assert.equal(summary.r2.usedBytes, 12);
+    assert.equal(summary.r2.billing.cloudflare.configured, true);
+  } finally {
+    listing.resolve();
+    wrapper.mock.restore();
+    fetchMock.mock.restore();
+    config.cloudflare = oldCloudflare;
+  }
+});
+
 test("unavailable R2 statistics stay unknown, preserve legacy totals and hide sensitive upstream errors", async () => {
   await saveMedia("legacy.jpg", Buffer.alloc(12), "image/jpeg");
   enableR2();
