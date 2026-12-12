@@ -286,3 +286,17 @@ test("hình nền: tải lên, dùng làm nền, xoá", async () => {
   assert.equal(cleared.hasBackground, false);
   await request(app).get(`/api/projector/display/${await key()}/background`).expect(404);
 });
+
+test("chữ trang khách: chỉ admin sửa được, khách đọc được, mã lạ bị từ chối", async () => {
+  assert.deepEqual((await request(app).get("/api/projector/texts").expect(200)).body.texts, {});
+  await staff.put("/api/admin/projector/texts").send({ texts: { title: "x" } }).expect(403);
+  await request(app).put("/api/admin/projector/texts").send({ texts: { title: "x" } }).expect(401);
+  await admin.put("/api/admin/projector/texts").send({ texts: { title: "Gửi ảnh nhé", choose: "Chọn hình" } }).expect(200);
+  await admin.put("/api/admin/projector/texts").send({ texts: { hack: "x" } }).expect(400);
+  await admin.put("/api/admin/projector/texts").send({ texts: { title: "a".repeat(301) } }).expect(400);
+  resetProjectorCache();
+  assert.deepEqual((await request(app).get("/api/projector/texts").expect(200)).body.texts, { title: "Gửi ảnh nhé", choose: "Chọn hình" });
+  await admin.put("/api/admin/projector/texts").send({ texts: {} }).expect(200);
+  resetProjectorCache();
+  assert.deepEqual((await request(app).get("/api/projector/texts").expect(200)).body.texts, {});
+});

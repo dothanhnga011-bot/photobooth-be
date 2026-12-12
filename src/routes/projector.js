@@ -13,6 +13,7 @@ import {
   displayState,
   getPhoto,
   guestStatus,
+  guestTexts,
   projectorEvents,
 } from "../services/projector.js";
 import { fail, id } from "./validation.js";
@@ -47,6 +48,12 @@ projectorRouter.post("/photos", byIp, bySession, rawImage, async (req, res) => {
   const photo = await addPhoto({ session, uploadId, buffer: req.body });
   noStore(res);
   res.status(201).json({ id: String(photo._id), state: "waiting" });
+});
+
+// Chữ trên trang khách (phần quản trị viên đã sửa).
+projectorRouter.get("/texts", async (req, res) => {
+  noStore(res);
+  res.json({ texts: await guestTexts() });
 });
 
 // Trạng thái các ảnh của phiên này: waiting (đang chờ chiếu) → showing (đang được chiếu) → shown (đã chiếu xong).

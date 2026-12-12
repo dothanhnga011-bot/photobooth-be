@@ -3,12 +3,14 @@ import { z } from "zod";
 import { admin } from "../../middleware/auth.js";
 import { sendMedia } from "../../services/media.js";
 import {
+  TEXT_KEYS,
   adminOverview,
   backgroundFile,
   getPhoto,
   regenerateKey,
   removePhoto,
   setBackground,
+  setTexts,
   showNow,
   updateSettings,
 } from "../../services/projector.js";
@@ -33,6 +35,13 @@ const settingsSchema = z.object({
 }).partial().strict();
 projectorAdminRouter.put("/settings", async (req, res) => {
   res.json(await updateSettings(settingsSchema.parse(req.body)));
+});
+
+const textsSchema = z.object({
+  texts: z.object(Object.fromEntries(TEXT_KEYS.map((key) => [key, z.string().max(300, "Mỗi ô tối đa 300 ký tự.")]))).partial().strict(),
+});
+projectorAdminRouter.put("/texts", async (req, res) => {
+  res.json({ texts: await setTexts(textsSchema.parse(req.body).texts) });
 });
 
 const MAX_BACKGROUND_BYTES = 12 * 1024 * 1024;

@@ -167,6 +167,14 @@ export const publicSettings = (c) => ({
   bgVersion: c.bgVersion,
 });
 
+// Các ô chữ sửa được trên trang khách (khớp với photobooth-fe/src/projector/texts.js).
+export const TEXT_KEYS = ["kicker", "title", "lead", "choose", "chooseMore", "limitNote", "clearAll", "confirm", "preparing",
+  "sending", "progress", "retry", "sentTag", "waitingTitle", "waitingOne", "waitingMany", "waitingAhead", "waitingHint",
+  "showingTitle", "showingText", "doneTitle", "doneText", "again"];
+export async function guestTexts() {
+  return (await load()).texts || {};
+}
+
 export async function displayKeyMatches(key) {
   const c = await load();
   const a = crypto.createHash("sha256").update(String(key)).digest();
@@ -213,6 +221,7 @@ export async function adminOverview() {
     version: c.version,
     displayKey: c.displayKey,
     settings: publicSettings(c),
+    texts: c.texts || {},
     displays: displays.sse,
     currentId: c.currentId ? String(c.currentId) : null,
     photos: photos.map((p) => ({
@@ -334,6 +343,11 @@ export const updateSettings = (fields) => locked(async () => {
   await patch(fields);
   await tickNow();
   return publicSettings(cache);
+});
+export const setTexts = (texts) => locked(async () => {
+  await load();
+  await patch({ texts });
+  return cache.texts || {};
 });
 export const regenerateKey = () => locked(async () => {
   await patch({ displayKey: newDisplayKey() });

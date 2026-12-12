@@ -99,7 +99,10 @@ try {
   await tv.locator(".pj-root").waitFor();
   assert.equal((await tv.locator("body").innerText()).trim(), "", "màn hình chiếu không có chữ");
   assert.equal(await tv.locator("button, a, input, img, svg").count(), 0, "không có nút / logo / ảnh trang trí");
-  assert.equal(await tv.evaluate(() => getComputedStyle(document.querySelector(".pj-root")).cursor), "none", "ẩn con trỏ chuột");
+  assert.equal(await tv.evaluate(() => getComputedStyle(document.querySelector(".pj-root")).cursor), "none", "ẩn con trỏ chuột khi để yên");
+  await tv.mouse.move(100, 100);
+  await tv.mouse.move(200, 200);
+  assert.equal(await tv.evaluate(() => getComputedStyle(document.querySelector(".pj-root")).cursor), "auto", "rê chuột thì hiện con trỏ");
   const canvasInfo = () => tv.evaluate(() => {
     const live = [...document.querySelectorAll("canvas")].filter((el) => Number(getComputedStyle(el).opacity) > 0.99)
       .sort((x, y) => Number(y.style.zIndex) - Number(x.style.zIndex))[0];
@@ -172,9 +175,9 @@ try {
   assert.deepEqual([first.w, first.h], [2560, 1440], "vẽ đúng độ phân giải thật (Retina ×2)");
   assert.ok(close(first.px.bottom, [0, 0, 255], 60), "nửa dưới xanh: ảnh đứng đúng chiều");
   assert.ok(first.px.left.some((v) => v > 30) && first.px.right.some((v) => v > 30), "ảnh dọc phủ kín, không viền đen hai bên");
-  // Ảnh B (ngang 2:1): hiện trọn vẹn, viền đen trên dưới.
+  // Ảnh B (ngang 2:1): cũng phủ kín màn hình, không viền đen.
   const second = seen.get("B");
-  assert.ok(close(second.px.top, [0, 0, 0], 12) && close(second.px.bottom, [0, 0, 0], 12), "ảnh ngang có viền đen trên dưới, không bị cắt");
+  assert.ok(!close(second.px.top, [0, 0, 0], 12) && !close(second.px.bottom, [0, 0, 0], 12), "ảnh ngang phủ kín màn hình");
   // Ảnh C (vuông): phóng to kín màn hình.
   const third = seen.get("C");
   assert.ok(third.px.top.some((v) => v > 100) && third.px.left.some((v) => v > 100), "ảnh vuông phủ kín màn hình");

@@ -17,6 +17,8 @@ const projectorSchema = new mongoose.Schema(
     // Ảnh nền khi không có ảnh (tệp lưu trong kho ảnh); bgVersion đổi mỗi lần thay để trình duyệt tải lại.
     bgFile: { type: String, default: "" },
     bgVersion: { type: Number, default: 0 },
+    // Chữ quản trị viên đã sửa trên trang khách ({ mã: chữ }); mã không có ở đây thì trang dùng chữ mặc định.
+    texts: { type: mongoose.Schema.Types.Mixed, default: {} },
     // Trạng thái chiếu: ảnh đang trên màn hình, lần chọn thứ mấy (seq), lúc chọn và lúc màn hình xác nhận đã hiện.
     currentId: { type: mongoose.Schema.Types.ObjectId, default: null },
     seq: { type: Number, default: 0 },
