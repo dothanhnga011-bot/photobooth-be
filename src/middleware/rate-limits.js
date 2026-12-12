@@ -16,6 +16,9 @@ export const apiLimit = rateLimit({
   // /health: mọi máy trong tiệm dò lại máy chủ khi mất kết nối (chung một IP Wi-Fi), rất nhẹ.
   skip: (req) =>
     req.path === "/health" ||
+    // Màn hình chiếu hỏi trạng thái mỗi vài giây, điện thoại khách hỏi mỗi 2 giây: có lớp bảo vệ riêng
+    // (mã link bí mật + giới hạn thử sai; trạng thái cần mã phiên ngẫu nhiên). Gửi ảnh có giới hạn riêng.
+    /^\/projector\/(status|display\/)/.test(req.path) ||
     /^\/(admin\/|kiosk\/(?!claim))/.test(req.path) ||
     (req.method === "GET" && /^\/albums\//.test(req.path)) ||
     // Máy chụp gửi ảnh gốc sau ảnh xem trước (cả tiệm chung một IP, mỗi ảnh 2 yêu cầu); cần mã album 48 ký tự.

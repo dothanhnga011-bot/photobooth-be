@@ -16,6 +16,7 @@ import { resourcesRouter } from "./resources.js";
 import { selfboothFramesRouter } from "./selfbooth-frames.js";
 import { storageRouter } from "./storage.js";
 import { studioRouter } from "./studio.js";
+import { projectorAdminRouter } from "./projector.js";
 
 export const adminRouter = Router();
 
@@ -30,6 +31,7 @@ adminRouter.use(bookingsRouter);
 adminRouter.use(bookingPrintsRouter);
 adminRouter.use("/stats", statsRouter);
 adminRouter.use("/storage", storageRouter);
+adminRouter.use("/projector", projectorAdminRouter);
 
 // Cài máy chụp: cấp liên kết + QR mở máy chụp của phòng. Loại phòng (Photobooth / Selfbooth) chọn lúc
 // quản trị thêm phòng và không đổi ở đây; phòng Photobooth bật / tắt chế độ thử đút tiền (paymentTest)

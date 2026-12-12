@@ -9,3 +9,5 @@ export { default as PrintJob } from "./PrintJob.js";
 export { default as KioskAttempt } from "./KioskAttempt.js";
 export { default as Sticker } from "./Sticker.js";
 export { default as Screen } from "./Screen.js";
+export { default as Projector } from "./Projector.js";
+export { default as ProjectorPhoto } from "./ProjectorPhoto.js";

@@ -292,3 +292,16 @@ Nhật ký hoạt động đã được bỏ khỏi ứng dụng và không còn
 Khi khởi động backend, ứng dụng xoá hai collection nhật ký cũ `audits` và `hf_audits`,
 bao gồm cả dữ liệu và index; ảnh, vé, doanh thu và các collection khác được giữ nguyên.
 Sau khi đưa code mới lên máy chủ, các backend cũ cần được dừng để không tiếp tục ghi nhật ký.
+
+## Khách gửi ảnh lên màn hình chiếu
+
+- Khách mở `/gui-anh` (mã QR cố định, in ở Quản trị → **Màn hình chiếu**), chọn tối đa 4 ảnh và bấm gửi: `POST /api/projector/photos`
+  (không đăng nhập; mã phiên ngẫu nhiên trong trình duyệt, giới hạn 80 ảnh / 10 phút / IP và 24 ảnh / 10 phút / phiên, tối đa 25 MB / ảnh).
+  Máy chủ kiểm tra ảnh thật bằng sharp, xoay đúng chiều, thu nhỏ khi cạnh dài quá 3840 px, lưu JPEG chất lượng 93%.
+- Màn hình chiếu mở bằng link bí mật `/chieu/<mã>` (chỉ đọc; sai mã trả 404 và tính vào giới hạn thử sai). Máy chủ quyết định ảnh đang chiếu
+  (`services/projector.js`), màn hình báo "đã hiện" rồi mới tính số giây. Cập nhật tức thời qua SSE, có vòng hỏi 4 giây dự phòng.
+- Cài đặt, mã link và trạng thái chiếu nằm trong MongoDB (collection `projector`, ảnh trong `projector_photos`), ảnh nằm ở R2 dưới tiền tố
+  `projector/` (ngoài tiền tố `media/` nên không bị quy tắc xoá 4 ngày và dọn "tệp mồ côi" đụng tới) hoặc GridFS khi chưa bật R2.
+  Quá 200 ảnh thì xoá ảnh cũ nhất. Giả định một máy chủ duy nhất (Render Starter).
+- Trang quản lý `/api/admin/projector/*` chỉ dành cho tài khoản quản trị (vai trò admin); nhân viên nhận 403.
+- Kiểm thử: `npm test` (có `test/projector.test.js`) và `node test/projector-browser.mjs` (trình duyệt thật, cần `npm run build` ở photobooth-fe).
