@@ -102,3 +102,25 @@ test("camera photos are shared; a phone's own upload is visible, downloadable an
   assert.equal(byId(one).deleted, undefined, "a camera photo is never deleted for everyone by one guest");
   assert.equal(byId(one).hiddenFor.length, 1);
 });
+
+test("the album link shows the photos, never the booker's name, phone or payment details", async () => {
+  const b = await selfboothAlbum([camera(1)]);
+  await Booking.updateOne({ _id: b._id }, {
+    name: "Nguyen Van A", phone: "0900000000", cashBills: [{ amount: 50000, at: new Date() }], cashReceived: 50000,
+    discount: 10000, coupon: "GIAM10", total: 90000, issuedBy: new mongoose.Types.ObjectId(), paymentMethod: "cash",
+  });
+  const phone = request.agent(app);
+  const body = (await phone.get(`/api/albums/${b.accessToken}`).expect(200)).body;
+  for (const key of ["name", "phone", "cashBills", "cashReceived", "discount", "coupon", "total", "issuedBy", "paymentMethod", "room", "package", "_id"])
+    assert.equal(body[key], undefined, `${key} stays private`);
+  assert.equal(body.code, b.code);
+  assert.equal(body.status, "completed");
+  assert.equal(body.printSize, "large");
+  assert.equal(body.prints, 1);
+  assert.equal(body.photos.length, 1);
+  // The upload answer replaces the album on the phone: the same fields only.
+  const added = (await upload(phone, b.accessToken, "phone-photo", true).expect(201)).body;
+  assert.equal(added.name, undefined);
+  assert.equal(added.phone, undefined);
+  assert.equal(added.photos.length, 2);
+});

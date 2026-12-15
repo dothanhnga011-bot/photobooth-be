@@ -40,10 +40,18 @@ export const publicBooking = (b, { photoKey, viewer } = {}) => ({
     ? { frameName: b.composite.frameName || "", width: b.composite.width, height: b.composite.height }
     : undefined,
 });
+// Ai có đường link album (khách, bạn bè khách được gửi link) chỉ thấy các trường này: không tên,
+// số điện thoại, tiền mặt, giảm giá, mã khuyến mãi hay nhân viên cấp vé.
+const ALBUM_FIELDS = [
+  "code", "status", "roomName", "packageName", "date", "time", "printSize", "prints", "printSheets",
+  "extraPrints", "requestedExtraPrints", "captureStartedAt", "captureEndsAt", "mediaExpiresAt",
+  "mediaDeleted", "frameName", "photos", "video", "composite",
+];
 // Album page responses also carry each photo's storage links (see photoLinks): the gallery
 // and editor load straight from R2 instead of one server round trip per image.
 export async function albumBooking(b, now = Date.now(), options = {}) {
-  const json = publicBooking(b, options);
+  const full = publicBooking(b, options);
+  const json = Object.fromEntries(ALBUM_FIELDS.filter((k) => full[k] !== undefined).map((k) => [k, full[k]]));
   const byId = new Map(b.photos.map((p) => [String(p._id), p]));
   json.photos = await Promise.all(json.photos.map(async (p) => {
     const links = await photoLinks(byId.get(String(p.id)), now);
