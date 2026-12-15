@@ -29,7 +29,7 @@ services:
       - key: MEDIA_STORAGE_PROVIDER
         value: r2
       - key: MEDIA_TTL_HOURS
-        value: "72"
+        value: "24"
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID

@@ -637,7 +637,7 @@ test("order filters include the latest print preview and staff can reprint it", 
     total: 120000,
     prints: 2,
     photos: [
-      // Ảnh đã quá 3 ngày và ảnh đã xóa không làm ảnh đại diện.
+      // Ảnh đã quá hạn lưu và ảnh đã xóa không làm ảnh đại diện.
       { _id: new mongoose.Types.ObjectId(Math.floor((Date.now() - MEDIA_TTL_MS - 60000) / 1000)), file: "old.jpg", kind: "original" },
       { file: "deleted.jpg", kind: "original", deleted: true },
       { file: "cover.jpg", kind: "original" },
@@ -1425,7 +1425,7 @@ test("each photo is kept 72 hours from when it was taken; older photos go first"
   const late = album.body.photos.find((p) => p.clientKey === "photo-late-1");
   assert.ok(
     Math.abs(new Date(late.expiresAt) - (Date.now() + MEDIA_TTL_MS - 2 * hour)) < 5000,
-    "each photo reports its own expiry (taken + 72h)",
+    "each photo reports its own expiry (taken + MEDIA_TTL_HOURS)",
   );
   assert.equal(await purgeExpiredMedia(), 1);
   const after = await Booking.findById(b._id);

@@ -1,6 +1,6 @@
 // Tests never use a production R2 account, even when .env enables R2 locally.
 process.env.MEDIA_STORAGE_PROVIDER = "gridfs";
-process.env.MEDIA_TTL_HOURS = "72";
+process.env.MEDIA_TTL_HOURS = "24";
 // Tests opt in to background derivatives explicitly and wait for them before closing MongoDB.
 process.env.PHOTO_DOWNLOAD_PREWARM = "0";
 // …and never call the real Cloudflare analytics API (R2 GB-month figures).

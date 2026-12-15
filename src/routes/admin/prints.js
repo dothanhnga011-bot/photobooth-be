@@ -83,7 +83,7 @@ printsRouter.get("/", async (req, res) => {
     .parse(req.query.status);
   // size=large: Hàng chờ in của phòng Selfbooth (nhân viên ở quầy in tờ 20 × 30).
   const size = queueSize(req);
-  // Chỉ lệnh in còn hạn (3 ngày kể từ lúc gửi); lệnh hết hạn được dọn mỗi 15 phút.
+  // Chỉ lệnh in còn hạn (24 giờ kể từ lúc gửi); lệnh hết hạn được dọn mỗi 15 phút.
   const jobs = await PrintJob.find({
     status,
     ...(size && { printSize: size }),

@@ -21,7 +21,7 @@ export const publicBooking = (b, { photoKey, viewer } = {}) => ({
       id: p._id,
       kind: p.kind,
       mine: viewer !== undefined && p.owner && p.owner === viewer ? true : undefined,
-      // Mỗi ảnh lưu 3 ngày kể từ lúc chụp.
+      // Mỗi ảnh lưu MEDIA_TTL_HOURS (24 giờ) kể từ lúc chụp.
       expiresAt: photoExpiry(p),
       // Máy chụp ghép ảnh "đang lưu" với ảnh đã lưu (không nạp lại ảnh đang hiện).
       clientKey: p.clientKey || undefined,

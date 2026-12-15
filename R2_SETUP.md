@@ -33,7 +33,7 @@ R2_ACCESS_KEY_ID=<Access Key ID vừa tạo>
 R2_SECRET_ACCESS_KEY=<Secret Access Key vừa tạo>
 R2_PREFIX=media/
 R2_STORAGE_LIMIT_GB=10
-MEDIA_TTL_HOURS=72
+MEDIA_TTL_HOURS=24
 ```
 
 Chạy `npm run r2:check` trong backend để kiểm tra ghi/đọc/liệt kê/xóa một tệp nhỏ
@@ -63,9 +63,9 @@ cũ hơn hạn lưu cộng thêm 2 giờ. Để biến này tắt khi nhiều c�
 chung một prefix. Ảnh và tờ in đã hết hạn vẫn được dọn mỗi 15 phút.
 
 Render miễn phí có thể ngủ, nên nên thêm rule dự phòng trong bucket → **Settings →
-Object Lifecycle Rules → Add rule**: prefix `media/`, delete sau **4 ngày** khi TTL là 72 giờ.
+Object Lifecycle Rules → Add rule**: prefix `media/`, delete sau **2 ngày** khi TTL là 24 giờ.
 Rule này dọn cả tệp mồ côi nếu upload lỗi hoặc server tắt trước khi lưu tham chiếu.
-Nếu đổi TTL, đặt rule dài hơn TTL (ví dụ TTL 72 giờ thì rule ít nhất 4 ngày).
+Nếu đổi TTL, đặt rule dài hơn TTL (ví dụ TTL 24 giờ thì rule ít nhất 2 ngày; rule 4 ngày cũ vẫn chạy được, chỉ dọn muộn hơn).
 Không áp dụng rule này cho bucket chứa khung ảnh/logo/tệp muốn lưu vĩnh viễn.
 Cloudflare dọn lifecycle bất đồng bộ; đây là cơ chế dự phòng, không bảo đảm xóa đúng giây
 hết hạn. [Tài liệu lifecycle](https://developers.cloudflare.com/r2/buckets/object-lifecycles/).

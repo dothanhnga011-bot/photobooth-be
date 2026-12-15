@@ -58,9 +58,9 @@ Trang Swagger chạy cùng địa chỉ với máy chủ nên được phép g�
   Kiểm tra danh sách cũ và chuẩn hóa thứ tự trùng/0; không thay ảnh, tên hoặc trạng thái khung.
 - Ảnh mới lưu trong GridFS hoặc Cloudflare R2 theo `MEDIA_STORAGE_PROVIDER`; mặc định GridFS.
   [Hướng dẫn bật R2](R2_SETUP.md) gồm tạo bucket riêng tư, khóa và biến môi trường backend.
-  Ảnh GridFS cũ vẫn mở được khi bật R2. **Mỗi ảnh tự xóa sau `MEDIA_TTL_HOURS` giờ (mặc định 72 = 3 ngày) kể từ lúc chụp / tải
+  Ảnh GridFS cũ vẫn mở được khi bật R2. **Mỗi ảnh tự xóa sau `MEDIA_TTL_HOURS` giờ (mặc định 24) kể từ lúc chụp / tải
   lên** — riêng từng ảnh, ảnh cũ đi trước; album hết ảnh thì báo hết hạn. `mediaExpiresAt` của vé = lúc ảnh sớm nhất
-  còn lại tự xóa; API trả `expiresAt` cho từng ảnh. **Mỗi lệnh in giữ cùng thời hạn 3 ngày kể từ lúc khách gửi** (đã in hay chưa),
+  còn lại tự xóa; API trả `expiresAt` cho từng ảnh. **Mỗi lệnh in giữ cùng thời hạn 24 giờ kể từ lúc khách gửi** (đã in hay chưa),
   rồi xóa cùng file tờ in; hàng chờ in chỉ hiện lệnh còn hạn, kèm `expiresAt`. Việc dọn chạy 15 phút/lần. Thông tin vé
   quá hạn và không còn media/lệnh in được dọn tên, số điện thoại, token album, dữ liệu phiên chụp và sự kiện từng tờ tiền.
   Phiếu nháp bỏ dở và mã đã thanh toán nhưng hết hạn chưa dùng cũng được dọn; không thu tiền lại từ phiếu đã dọn.

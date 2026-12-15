@@ -16,7 +16,7 @@ import { archiveBookingRevenue } from "./revenue-ledger.js";
 
 // New files use the configured store; opaque r2: references keep older GridFS
 // files readable throughout the transition. Never use ephemeral disk for writes.
-const retentionHours = Number(process.env.MEDIA_TTL_HOURS || 72);
+const retentionHours = Number(process.env.MEDIA_TTL_HOURS || 24);
 if (!Number.isFinite(retentionHours) || retentionHours <= 0)
   throw new Error("MEDIA_TTL_HOURS phải là số giờ lớn hơn 0.");
 export const MEDIA_TTL_MS = retentionHours * 60 * 60 * 1000;
@@ -241,7 +241,7 @@ export async function sendMedia(req, res, file, contentType, expiresAt) {
   );
 }
 
-// Mỗi ảnh lưu MEDIA_TTL_HOURS giờ (mặc định 72 = 3 ngày) kể từ lúc chụp / tải lên — thời điểm lấy từ
+// Mỗi ảnh lưu MEDIA_TTL_HOURS giờ (mặc định 24) kể từ lúc chụp / tải lên — thời điểm lấy từ
 // mã ảnh (ObjectId), nên ảnh cũ cũng tính đúng. Lệnh in dùng cùng thời hạn kể từ lúc khách gửi.
 export const photoTime = (p) => p._id.getTimestamp().getTime();
 export const photoExpiry = (p) => new Date(photoTime(p) + MEDIA_TTL_MS);

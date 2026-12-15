@@ -45,8 +45,8 @@ beforeEach(async () => {
 });
 after(async () => { await mongoose.disconnect(); await memory?.stop(); });
 
-test("72-hour retention deletes every media variant and customer data while all revenue reports stay identical", async () => {
-  assert.equal(MEDIA_TTL_MS, 72 * hour);
+test("24-hour retention deletes every media variant and customer data while all revenue reports stay identical", async () => {
+  assert.equal(MEDIA_TTL_MS, 24 * hour);
   const now = Date.now();
   const taken = now - MEDIA_TTL_MS + 60000;
   const names = ["file", "originalFile", "thumbnailFile", "previewFile", "printFile", "downloadFile"];
@@ -67,7 +67,7 @@ test("72-hour retention deletes every media variant and customer data while all 
   const beforeReports = await reports();
   assert.equal(beforeReports[0].revenue, 90000);
   assert.deepEqual([beforeReports[0].cash, beforeReports[0].transfer], [70000, 20000]);
-  assert.equal(photoExpiry(photo).getTime(), photo._id.getTimestamp().getTime() + 72 * hour);
+  assert.equal(photoExpiry(photo).getTime(), photo._id.getTimestamp().getTime() + 24 * hour);
   await purgeExpiredMedia(new Date(now));
   assert.ok(await readMedia("originalFile.jpg"), "a photo at 71h59m is kept");
   assert.equal((await Booking.findById(b._id)).name, "Khách cũ");
