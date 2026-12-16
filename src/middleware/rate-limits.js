@@ -37,7 +37,8 @@ export const kioskDeviceKey = (req) => {
 };
 
 // key: khoá riêng cho từng yêu cầu (vd. kioskDeviceKey); không có thì tính theo IP.
-export const sensitive = ({ key } = {}) =>
+// skip: yêu cầu chắc chắn hợp lệ thì không đếm và không bao giờ bị chặn (vd. đúng mã link màn hình chiếu).
+export const sensitive = ({ key, skip } = {}) =>
   rateLimit({
     windowMs: 15 * 60000,
     limit: 25,
@@ -45,6 +46,7 @@ export const sensitive = ({ key } = {}) =>
     standardHeaders: "draft-8",
     legacyHeaders: false,
     ...(key && { keyGenerator: (req) => key(req) || ipKeyGenerator(req.ip) }),
+    ...(skip && { skip }),
     message: {
       message:
         "Quá nhiều lần thử không thành công. Vui lòng thử lại sau 15 phút.",

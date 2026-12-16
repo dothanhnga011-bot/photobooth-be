@@ -80,7 +80,7 @@ try {
   assert.ok(await admin.getByText(guestUrl, { exact: true }).isVisible(), "link khách cố định");
   const key = (await Projector.findOne({ key: "main" })).displayKey;
   const displayUrl = `${origin}/chieu/${key}`;
-  assert.equal(await admin.getByLabel("Link màn hình chiếu").inputValue(), displayUrl);
+  assert.equal(await admin.getByLabel(/Link riêng để mở trên TV/).inputValue(), displayUrl);
   // Cài đặt có tác dụng ngay và được lưu: số giây = 3, bật "Giữ nguyên".
   const seconds = admin.locator('input[type="number"]');
   await seconds.fill("3");

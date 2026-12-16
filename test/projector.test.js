@@ -2,6 +2,7 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
+import http from "node:http";
 import request from "supertest";
 import bcrypt from "bcryptjs";
 import sharp from "sharp";
@@ -299,4 +300,35 @@ test("chữ trang khách: chỉ admin sửa được, khách đọc được, m�
   await admin.put("/api/admin/projector/texts").send({ texts: {} }).expect(200);
   resetProjectorCache();
   assert.deepEqual((await request(app).get("/api/projector/texts").expect(200)).body.texts, {});
+});
+
+// Để cuối file: thử sai mã nhiều lần làm đầy hạn mức của IP này trong 15 phút.
+test("TV mở lại hay mạng chập chờn nhiều lần không bị khoá; chỉ sai mã mới bị giới hạn", async () => {
+  const server = app.listen(0);
+  try {
+    const { port } = server.address();
+    const good = await key();
+    // Kết nối trực tiếp (SSE) không bao giờ "xong": trước đây mỗi lần mở lại đều bị đếm như một lần thử sai.
+    const openStream = () => new Promise((resolve, reject) => {
+      const req = http.get(`http://127.0.0.1:${port}/api/projector/display/${good}/stream`, (res) => {
+        if (res.statusCode !== 200) return reject(new Error(`stream ${res.statusCode}`));
+        res.once("data", () => { req.destroy(); resolve(); });
+      });
+      req.on("error", () => {});
+    });
+    for (let i = 0; i < 30; i++) await openStream();
+    await request(app).get(`/api/projector/display/${good}/state`).expect(200);
+    let blocked = 0;
+    for (let i = 0; i < 30 && !blocked; i++) {
+      const res = await request(app).get(`/api/projector/display/${hex(48)}/state`);
+      if (res.status === 429) blocked = i + 1;
+      else assert.equal(res.status, 404);
+    }
+    assert.ok(blocked && blocked <= 26, "sai mã quá 25 lần phải bị chặn");
+    // Người ngoài dò mã làm đầy hạn mức của IP chung cũng không làm TV của tiệm đứng hình.
+    await request(app).get(`/api/projector/display/${good}/state`).expect(200);
+    await openStream();
+  } finally {
+    server.close();
+  }
 });

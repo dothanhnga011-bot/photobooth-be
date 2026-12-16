@@ -67,8 +67,11 @@ projectorRouter.get("/status", async (req, res) => {
 
 // ── Màn hình chiếu: vào bằng link bí mật, chỉ đọc ảnh đang chiếu ──────────────────────────
 // Sai mã: 404 và đếm vào giới hạn thử sai (25 lần / 15 phút / IP), không cho dò mã.
+// Đúng mã thì không đếm: kết nối trực tiếp (SSE) không bao giờ "xong" nên bộ đếm không tự trừ lại, TV mở lại hay
+// mạng chập chờn vài chục lần sẽ bị khoá 15 phút; người ngoài dò mã trên cùng IP cũng không làm TV đứng hình.
 const display = Router({ mergeParams: true });
-projectorRouter.use("/display/:key", sensitive(), display);
+const rightKey = (req) => displayKeyMatches(req.params.key);
+projectorRouter.use("/display/:key", sensitive({ skip: rightKey }), display);
 display.use(async (req, res, next) => {
   try {
     if (!(await displayKeyMatches(req.params.key))) return res.status(404).json({ message: "Không tìm thấy." });
